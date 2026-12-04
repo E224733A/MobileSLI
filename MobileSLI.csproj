@@ -44,6 +44,34 @@
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
+	<!--
+		Configuration réseau Android en Debug uniquement.
+
+		En Release, Platforms/Android/Resources/xml/network_security_config.xml
+		(HTTPS strict + CA @raw/mobilesli_root_ca) est utilisé tel quel.
+
+		En Debug, l'app appelle l'API locale en HTTP (10.0.2.2 / 127.0.0.1 / localhost),
+		sans certificat. On retire donc le fichier HTTPS des AndroidResource et on le
+		remplace par Platforms/Android/DebugResources/xml/network_security_config.xml,
+		embarqué sous le même nom logique : AndroidManifest.xml reste inchangé et
+		mobilesli_root_ca.crt n'est pas nécessaire pour un build Debug.
+
+		Le remplacement est fait dans une cible exécutée avant PrepareForBuild, et non
+		dans un ItemGroup statique : les AndroidResource par défaut sont ajoutés par les
+		.targets du SDK Android, évalués après ce fichier, ce qui rendrait un Remove
+		statique sans effet (et produirait deux ressources du même nom).
+	-->
+	<Target Name="MobileSliUtiliserNetworkSecurityConfigDebug"
+			BeforeTargets="PrepareForBuild"
+			Condition="'$(Configuration)' == 'Debug'">
+		<ItemGroup>
+			<AndroidResource Remove="Platforms\Android\Resources\xml\network_security_config.xml" />
+			<AndroidResource Remove="Platforms\Android\DebugResources\xml\network_security_config.xml" />
+			<AndroidResource Include="Platforms\Android\DebugResources\xml\network_security_config.xml"
+							 LogicalName="xml\network_security_config.xml" />
+		</ItemGroup>
+	</Target>
+
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.20" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
